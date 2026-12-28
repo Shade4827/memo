@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Vite+
+        run: curl -fsSL https://vite.plus | bash
+      - name: Install dependencies
+        run: |
+          . "$HOME/.config/vite-plus/env"
+          vp install
+      - name: Check, test, build
+        run: |
+          . "$HOME/.config/vite-plus/env"
+          vp run check
+          vp test run
+          vp build

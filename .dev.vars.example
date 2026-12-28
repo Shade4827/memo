@@ -1,0 +1,3 @@
+# Cloudflare Vite plugin v2 は bindings.text() を .dev.vars で上書きしません。
+# ローカルの Access バイパスは cloudflare.config.ts が development モードのときだけ有効です。
+# 本番デプロイでは ACCESS_BYPASS は空のままです。

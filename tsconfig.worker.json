@@ -1,0 +1,21 @@
+{
+  "extends": "@tsconfig/node26/tsconfig.json",
+  "include": [
+    "worker/**/*.ts",
+    "src/types.ts",
+    "src/checklist.ts",
+    "src/heading.ts",
+    "src/tabs.ts",
+    "src/order.ts"
+  ],
+  "compilerOptions": {
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "types": ["@cloudflare/workers-types"],
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.worker.tsbuildinfo"
+  }
+}
