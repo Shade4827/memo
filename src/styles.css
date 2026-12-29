@@ -8,6 +8,7 @@
   --accent: #e8e8e8;
   --accent-ink: #111111;
   --sidebar: 280px;
+  --sidebar-rail: 60px;
   --ease: 180ms ease;
   --board-top: 116px;
   --board-bottom: 24px;
@@ -69,6 +70,14 @@ body.is-dragging {
   padding: 16px 10px 16px;
   display: flex;
   flex-direction: column;
+}
+
+.sidebar-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  line-height: 1;
 }
 
 .sidebar__brand {
@@ -991,6 +1000,89 @@ h1 {
   transform: translateY(12px);
 }
 
+@media (min-width: 861px) {
+  .app-shell {
+    transition: grid-template-columns 220ms ease;
+  }
+
+  .app-shell.sidebar-collapsed {
+    grid-template-columns: var(--sidebar-rail) 1fr;
+  }
+
+  .sidebar {
+    grid-column: 1;
+    overflow: hidden;
+    min-width: 0;
+  }
+
+  .main {
+    grid-column: 2;
+  }
+
+  .sidebar__panel {
+    width: var(--sidebar);
+    padding-top: 12px;
+    transition:
+      width 220ms ease,
+      padding 220ms ease;
+  }
+
+  .sidebar__brand {
+    display: flex;
+    justify-content: flex-start;
+    margin-bottom: 8px;
+    padding: 0;
+  }
+
+  .sidebar-toggle {
+    display: inline-flex;
+  }
+
+  .sidebar__close {
+    display: none;
+  }
+
+  .app-shell.sidebar-collapsed .sidebar__panel {
+    width: var(--sidebar-rail);
+  }
+
+  .sidebar__nav,
+  .sidebar__system {
+    transition:
+      opacity var(--ease),
+      visibility var(--ease);
+  }
+
+  .app-shell.sidebar-collapsed .sidebar__nav,
+  .app-shell.sidebar-collapsed .sidebar__system {
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+  }
+
+  .app-shell.sidebar-peek .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 15;
+    width: var(--sidebar);
+  }
+
+  .app-shell.sidebar-peek .sidebar__panel {
+    width: var(--sidebar);
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .app-shell.sidebar-peek .sidebar__nav,
+  .app-shell.sidebar-peek .sidebar__system {
+    opacity: 1;
+    pointer-events: auto;
+    visibility: visible;
+  }
+}
+
 @media (max-width: 860px) {
   :root {
     --board-top: 160px;
@@ -1022,6 +1114,11 @@ h1 {
 
   .sidebar__brand {
     display: flex;
+    justify-content: flex-end;
+  }
+
+  .sidebar-toggle {
+    display: none;
   }
 
   .sidebar__close,

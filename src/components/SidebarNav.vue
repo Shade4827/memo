@@ -4,16 +4,18 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { attrFromPoint, moveId, movedFar, pointFromEvent } from "../drag";
 import type { Tab, ViewId } from "../types";
 
-const { tabs, view, open, dropTabId, dropAll } = defineProps<{
+const { tabs, view, open, collapsed, dropTabId, dropAll } = defineProps<{
   tabs: Tab[];
   view: ViewId;
   open: boolean;
+  collapsed?: boolean;
   dropTabId?: string | null;
   dropAll?: boolean;
 }>();
 
 const emit = defineEmits<{
   close: [];
+  toggle: [];
   select: [view: ViewId];
   createTab: [];
   renameTab: [tabId: string, name: string];
@@ -265,6 +267,16 @@ onUnmounted(() => {
       <div class="sidebar__brand">
         <button
           type="button"
+          class="icon-btn sidebar-toggle"
+          :aria-expanded="!collapsed"
+          :aria-label="collapsed ? 'サイドバーを開く' : 'サイドバーを閉じる'"
+          :title="collapsed ? 'サイドバーを開く' : 'サイドバーを閉じる'"
+          @click="emit('toggle')"
+        >
+          ☰
+        </button>
+        <button
+          type="button"
           aria-label="閉じる"
           class="icon-btn sidebar__close"
           @click="emit('close')"
@@ -272,7 +284,11 @@ onUnmounted(() => {
           ×
         </button>
       </div>
-      <nav class="sidebar__nav">
+      <nav
+        class="sidebar__nav"
+        :aria-hidden="collapsed ? true : undefined"
+        :inert="collapsed ? true : undefined"
+      >
         <button
           type="button"
           class="nav-item nav-item--all"
@@ -346,7 +362,12 @@ onUnmounted(() => {
           ＋
         </button>
       </nav>
-      <nav aria-label="システム" class="sidebar__system">
+      <nav
+        aria-label="システム"
+        class="sidebar__system"
+        :aria-hidden="collapsed ? true : undefined"
+        :inert="collapsed ? true : undefined"
+      >
         <button
           type="button"
           class="nav-item nav-item--system"
