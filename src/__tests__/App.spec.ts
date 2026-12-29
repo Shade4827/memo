@@ -512,15 +512,20 @@ describe("App", () => {
       });
 
       expect(wrapper.find(".app-shell").classes()).not.toContain("sidebar-collapsed");
-      expect(wrapper.find('[aria-label="サイドバーを閉じる"]').exists()).toBe(true);
+      expect(wrapper.find('.sidebar [aria-label="サイドバーを閉じる"]').exists()).toBe(true);
+      expect(wrapper.find('.sidebar [aria-label="サイドバーを閉じる"]').text()).toBe("☰");
+      expect(wrapper.find('.topbar [aria-label="サイドバーを閉じる"]').exists()).toBe(false);
+      expect(wrapper.findAll(".sidebar-toggle")).toHaveLength(1);
       expect(wrapper.find('[aria-label="メニュー"]').exists()).toBe(true);
       expect(wrapper.find('[aria-label="すべて"]').exists()).toBe(true);
 
       await wrapper.find('[aria-label="サイドバーを閉じる"]').trigger("click");
       expect(wrapper.find(".app-shell").classes()).toContain("sidebar-collapsed");
       expect(wrapper.find(".app-shell").classes()).not.toContain("sidebar-peek");
-      expect(wrapper.find('[aria-label="サイドバーを開く"]').exists()).toBe(true);
-      expect(wrapper.find(".sidebar").attributes("aria-hidden")).toBe("true");
+      expect(wrapper.find('.sidebar [aria-label="サイドバーを開く"]').exists()).toBe(true);
+      expect(wrapper.find('.sidebar [aria-label="サイドバーを開く"]').text()).toBe("☰");
+      expect(wrapper.find(".sidebar").attributes("aria-hidden")).toBeUndefined();
+      expect(wrapper.find(".sidebar__nav").attributes("aria-hidden")).toBe("true");
       expect(localStorage.getItem(SIDEBAR_COLLAPSED_KEY)).toBe("1");
       wrapper.unmount();
 
@@ -529,11 +534,11 @@ describe("App", () => {
         expect(restored.text()).toContain("ようこそ");
       });
       expect(restored.find(".app-shell").classes()).toContain("sidebar-collapsed");
-      expect(restored.find('[aria-label="サイドバーを開く"]').exists()).toBe(true);
+      expect(restored.find('.sidebar [aria-label="サイドバーを開く"]').exists()).toBe(true);
 
       await restored.find('[aria-label="サイドバーを開く"]').trigger("click");
       expect(restored.find(".app-shell").classes()).not.toContain("sidebar-collapsed");
-      expect(restored.find('[aria-label="サイドバーを閉じる"]').exists()).toBe(true);
+      expect(restored.find('.sidebar [aria-label="サイドバーを閉じる"]').exists()).toBe(true);
       expect(localStorage.getItem(SIDEBAR_COLLAPSED_KEY)).toBe("0");
       expect(restored.find('[aria-label="「受信トレイ」の名前変更"]').exists()).toBe(true);
       restored.unmount();
@@ -549,7 +554,8 @@ describe("App", () => {
         expect(wrapper.text()).toContain("受信トレイ");
       });
       expect(wrapper.find(".app-shell").classes()).not.toContain("sidebar-collapsed");
-      expect(wrapper.find(".sidebar").attributes("aria-hidden")).toBeUndefined();
+      expect(wrapper.find(".sidebar__nav").attributes("aria-hidden")).toBeUndefined();
+      expect(wrapper.find('.sidebar [aria-label="サイドバーを閉じる"]').exists()).toBe(true);
     });
   });
 });

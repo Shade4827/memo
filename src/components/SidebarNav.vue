@@ -15,6 +15,7 @@ const { tabs, view, open, collapsed, dropTabId, dropAll } = defineProps<{
 
 const emit = defineEmits<{
   close: [];
+  toggle: [];
   select: [view: ViewId];
   createTab: [];
   renameTab: [tabId: string, name: string];
@@ -258,14 +259,22 @@ onUnmounted(() => {
   <aside
     class="sidebar"
     :class="{ open }"
-    :aria-hidden="collapsed ? true : undefined"
-    :inert="collapsed ? true : undefined"
     role="presentation"
     @click.self="emit('close')"
     @keydown.esc="onSidebarEsc"
   >
     <div class="sidebar__panel">
       <div class="sidebar__brand">
+        <button
+          type="button"
+          class="icon-btn sidebar-toggle"
+          :aria-expanded="!collapsed"
+          :aria-label="collapsed ? 'サイドバーを開く' : 'サイドバーを閉じる'"
+          :title="collapsed ? 'サイドバーを開く' : 'サイドバーを閉じる'"
+          @click="emit('toggle')"
+        >
+          ☰
+        </button>
         <button
           type="button"
           aria-label="閉じる"
@@ -275,7 +284,11 @@ onUnmounted(() => {
           ×
         </button>
       </div>
-      <nav class="sidebar__nav">
+      <nav
+        class="sidebar__nav"
+        :aria-hidden="collapsed ? true : undefined"
+        :inert="collapsed ? true : undefined"
+      >
         <button
           type="button"
           class="nav-item nav-item--all"
@@ -349,7 +362,12 @@ onUnmounted(() => {
           ＋
         </button>
       </nav>
-      <nav aria-label="システム" class="sidebar__system">
+      <nav
+        aria-label="システム"
+        class="sidebar__system"
+        :aria-hidden="collapsed ? true : undefined"
+        :inert="collapsed ? true : undefined"
+      >
         <button
           type="button"
           class="nav-item nav-item--system"

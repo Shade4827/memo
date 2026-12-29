@@ -522,6 +522,7 @@ onUnmounted(() => {
       :drop-tab-id="dropTabId"
       :drop-all="dropAll"
       @close="sidebarOpen = false"
+      @toggle="toggleSidebarCollapsed"
       @select="selectView"
       @create-tab="createTab"
       @rename-tab="renameTabInline"
@@ -537,25 +538,6 @@ onUnmounted(() => {
           @click="sidebarOpen = true"
         >
           ☰
-        </button>
-        <button
-          type="button"
-          class="icon-btn sidebar-toggle"
-          :aria-expanded="!sidebarHidden"
-          :aria-label="sidebarHidden ? 'サイドバーを開く' : 'サイドバーを閉じる'"
-          :title="sidebarHidden ? 'サイドバーを開く' : 'サイドバーを閉じる'"
-          @click="toggleSidebarCollapsed"
-        >
-          <svg aria-hidden="true" viewBox="0 0 24 24">
-            <path
-              v-if="sidebarHidden"
-              d="M4 4h16v16H4V4zm2 2v12h4V6H6zm6.6 2.8L16.8 12l-4.2 3.2-1.2-1.6L13.6 12l-2.2-1.6 1.2-1.6z"
-            />
-            <path
-              v-else
-              d="M4 4h16v16H4V4zm2 2v12h4V6H6zm9.8 2.8 1.2 1.6L14.4 12l2.6 1.6-1.2 1.6L11.2 12l4.6-3.2z"
-            />
-          </svg>
         </button>
         <h1 v-if="viewTitle">{{ viewTitle }}</h1>
         <label class="search">

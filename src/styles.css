@@ -8,6 +8,7 @@
   --accent: #e8e8e8;
   --accent-ink: #111111;
   --sidebar: 280px;
+  --sidebar-rail: 60px;
   --ease: 180ms ease;
   --board-top: 116px;
   --board-bottom: 24px;
@@ -75,13 +76,8 @@ body.is-dragging {
   display: none;
   align-items: center;
   justify-content: center;
-}
-
-.sidebar-toggle svg {
-  width: 18px;
-  height: 18px;
-  fill: currentColor;
-  display: block;
+  font-size: 1.15rem;
+  line-height: 1;
 }
 
 .sidebar__brand {
@@ -1010,16 +1006,13 @@ h1 {
   }
 
   .app-shell.sidebar-collapsed {
-    grid-template-columns: 0px 1fr;
+    grid-template-columns: var(--sidebar-rail) 1fr;
   }
 
   .sidebar {
     grid-column: 1;
     overflow: hidden;
     min-width: 0;
-    transition:
-      opacity var(--ease),
-      border-color var(--ease);
   }
 
   .main {
@@ -1028,12 +1021,43 @@ h1 {
 
   .sidebar__panel {
     width: var(--sidebar);
+    padding-top: 12px;
+    transition:
+      width 220ms ease,
+      padding 220ms ease;
   }
 
-  .app-shell.sidebar-collapsed .sidebar {
-    border-right-width: 0;
+  .sidebar__brand {
+    display: flex;
+    justify-content: flex-start;
+    margin-bottom: 8px;
+    padding: 0;
+  }
+
+  .sidebar-toggle {
+    display: inline-flex;
+  }
+
+  .sidebar__close {
+    display: none;
+  }
+
+  .app-shell.sidebar-collapsed .sidebar__panel {
+    width: var(--sidebar-rail);
+  }
+
+  .sidebar__nav,
+  .sidebar__system {
+    transition:
+      opacity var(--ease),
+      visibility var(--ease);
+  }
+
+  .app-shell.sidebar-collapsed .sidebar__nav,
+  .app-shell.sidebar-collapsed .sidebar__system {
     opacity: 0;
     pointer-events: none;
+    visibility: hidden;
   }
 
   .app-shell.sidebar-peek .sidebar {
@@ -1043,16 +1067,19 @@ h1 {
     left: 0;
     z-index: 15;
     width: var(--sidebar);
-    border-right-width: 1px;
-    opacity: 1;
-    pointer-events: auto;
-    transition:
-      opacity var(--ease),
-      border-color var(--ease);
   }
 
-  .sidebar-toggle {
-    display: inline-flex;
+  .app-shell.sidebar-peek .sidebar__panel {
+    width: var(--sidebar);
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .app-shell.sidebar-peek .sidebar__nav,
+  .app-shell.sidebar-peek .sidebar__system {
+    opacity: 1;
+    pointer-events: auto;
+    visibility: visible;
   }
 }
 
@@ -1087,6 +1114,11 @@ h1 {
 
   .sidebar__brand {
     display: flex;
+    justify-content: flex-end;
+  }
+
+  .sidebar-toggle {
+    display: none;
   }
 
   .sidebar__close,
