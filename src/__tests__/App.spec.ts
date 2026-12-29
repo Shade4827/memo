@@ -82,7 +82,7 @@ describe("App", () => {
     expect(wrapper.find('.dialog--memo [aria-label="数量"] .qty-icon__badge').text()).toBe("2");
   });
 
-  it("shows a bordered checklist title only while editing", async () => {
+  it("keeps a bordered checklist title and hides the note view toggle", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response(JSON.stringify(snapshot), { status: 200 })),
@@ -93,25 +93,28 @@ describe("App", () => {
     });
 
     await wrapper.find(".memo-card").trigger("click");
+    expect(wrapper.find('.dialog--memo [aria-label="表示切替"]').exists()).toBe(true);
     await wrapper.find('button[aria-label="編集"]').trigger("click");
     await wrapper.find('button[aria-label="リスト"]').trigger("click");
     const title = wrapper.find(".dialog--memo input.heading-input");
     expect(title.exists()).toBe(true);
-    expect(wrapper.find(".dialog--memo .heading-view").exists()).toBe(false);
+    expect(wrapper.find('.dialog--memo [aria-label="表示切替"]').exists()).toBe(false);
+    expect(wrapper.find('.dialog--memo [aria-label="並べ替え"]').exists()).toBe(true);
     await title.setValue("買い物");
 
-    await wrapper.find('button[aria-label="表示"]').trigger("click");
-    expect(wrapper.find(".dialog--memo input.heading-input").exists()).toBe(false);
-    expect(wrapper.find(".dialog--memo .heading-view").text()).toBe("買い物");
-
     await wrapper.find('button[aria-label="数量"]').trigger("click");
-    expect(wrapper.find(".dialog--memo input.heading-input").exists()).toBe(true);
-    await wrapper.find('button[aria-label="表示"]').trigger("click");
-    expect(wrapper.find(".dialog--memo input.heading-input").exists()).toBe(false);
-    expect(wrapper.find(".dialog--memo .heading-view").text()).toBe("買い物");
+    expect(wrapper.find(".dialog--memo input.heading-input").element).toHaveProperty(
+      "value",
+      "買い物",
+    );
+    expect(wrapper.find('.dialog--memo [aria-label="表示切替"]').exists()).toBe(false);
+
+    await wrapper.find('button[aria-label="ノート"]').trigger("click");
+    expect(wrapper.find('.dialog--memo [aria-label="表示切替"]').exists()).toBe(true);
+    expect(wrapper.find(".dialog--memo .dialog__preview").exists()).toBe(true);
   });
 
-  it("adds a checklist item from view mode and focuses it", async () => {
+  it("opens a saved checklist as an interactive editor without focusing an item", async () => {
     const listSnapshot = {
       ...snapshot,
       memos: [
@@ -142,15 +145,26 @@ describe("App", () => {
     });
 
     await wrapper.find(".memo-card").trigger("click");
-    expect(wrapper.find(".dialog--memo .heading-view").text()).toBe("買い物");
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find(".dialog--memo input.heading-input").element).toHaveProperty(
+      "value",
+      "買い物",
+    );
+    expect(wrapper.find('.dialog--memo [aria-label="表示切替"]').exists()).toBe(false);
+    expect(wrapper.find('.dialog--memo [aria-label="項目を削除"]').exists()).toBe(true);
+    expect(document.activeElement).not.toBe(
+      wrapper.find(".dialog--memo input.heading-input").element,
+    );
+    expect(document.activeElement).not.toBe(
+      wrapper.find('.dialog--memo input[aria-label="項目"]').element,
+    );
     const add = wrapper.find('.dialog--memo [aria-label="項目を追加"]');
     expect(add.exists()).toBe(true);
     await add.trigger("click");
     await vi.waitFor(() => {
-      expect(wrapper.find(".dialog--memo input.heading-input").exists()).toBe(true);
+      expect(wrapper.findAll('.dialog--memo [aria-label="項目"]')).toHaveLength(2);
     });
     const inputs = wrapper.findAll('.dialog--memo [aria-label="項目"]');
-    expect(inputs).toHaveLength(2);
     expect(document.activeElement).toBe(inputs[1]?.element);
     wrapper.unmount();
   });
@@ -226,16 +240,12 @@ describe("App", () => {
     const blurred = wrapper.findAll('.dialog--memo input[aria-label="項目"]')[1];
     expect(blurred).toBeTruthy();
     expect((blurred!.element as HTMLInputElement).value).toBe("卵");
-
-    await wrapper.find('button[aria-label="表示"]').trigger("click");
-    expect(wrapper.find(".dialog--memo .heading-view").text()).toBe("週末の買い物");
     expect(
       wrapper.findAll('.dialog--memo input[aria-label="項目"]').map((input) => {
         return (input.element as HTMLInputElement).value;
       }),
     ).toContain("卵");
 
-    await wrapper.find('button[aria-label="編集"]').trigger("click");
     await wrapper.find('.dialog--memo [aria-label="閉じる"]').trigger("click");
     await vi.waitFor(() => {
       expect(fetchMock.mock.calls.some((call) => String(call[0]) === "/api/memos/m3")).toBe(true);
@@ -286,7 +296,6 @@ describe("App", () => {
     });
 
     await wrapper.find(".memo-card").trigger("click");
-    await wrapper.find('button[aria-label="編集"]').trigger("click");
     await wrapper.find('.dialog--memo [aria-label="項目を追加"]').trigger("click");
     await wrapper.find('.dialog--memo [aria-label="閉じる"]').trigger("click");
     await vi.waitFor(() => {

@@ -748,14 +748,6 @@ h1 {
   grid-template-columns: auto auto minmax(0, 1fr) auto auto;
 }
 
-.check-row--preview {
-  grid-template-columns: auto minmax(0, 1fr);
-}
-
-.check-row--preview.check-row--qty {
-  grid-template-columns: auto minmax(0, 1fr) auto;
-}
-
 .check-row input[type="text"] {
   transition:
     color 180ms ease,
@@ -849,12 +841,6 @@ h1 {
   border-color: var(--accent);
   outline: 1px solid var(--accent);
   outline-offset: 0;
-}
-
-.dialog .heading-view {
-  margin: 0 0 10px;
-  font-size: 1.35rem;
-  font-weight: 650;
 }
 
 .markdown-body h1 {
@@ -1102,14 +1088,6 @@ h1 {
   .check-row--qty > .icon-btn:last-child {
     grid-column: 4;
     grid-row: 1;
-  }
-
-  .check-row--preview.check-row--qty {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .check-row--preview.check-row--qty .qty {
-    grid-column: 2 / 3;
   }
 
   .memo-grid {
