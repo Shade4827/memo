@@ -78,8 +78,39 @@ const payload = computed(() => {
   };
 });
 
+function syncDraftFromDom() {
+  const root = backdrop.value;
+  if (!root) {
+    return;
+  }
+  const title = root.querySelector<HTMLInputElement>("input.heading-input");
+  if (title) {
+    draft.title = title.value;
+  }
+  for (const item of draft.checklist) {
+    const input = root.querySelector<HTMLInputElement>(`[data-check-input="${item.id}"]`);
+    if (input) {
+      item.text = input.value;
+    }
+    const quantity = root.querySelector<HTMLInputElement>(`[data-check-qty="${item.id}"]`);
+    if (quantity && quantity.value.trim() !== "") {
+      item.quantity = sanitizeQuantity(quantity.value);
+    }
+  }
+}
+
 function close() {
+  syncDraftFromDom();
   emit("close", payload.value);
+}
+
+function showPreview() {
+  syncDraftFromDom();
+  draft.preview = true;
+}
+
+function showEditor() {
+  draft.preview = false;
 }
 
 function onKeydown(event: KeyboardEvent) {
@@ -229,6 +260,7 @@ async function focusItem(id: string) {
 }
 
 function addCheckItem(afterId?: string) {
+  syncDraftFromDom();
   draft.preview = false;
   const item = emptyChecklistItem(crypto.randomUUID());
   if (afterId) {
@@ -249,7 +281,12 @@ function removeCheckItem(id: string) {
   }
 }
 
-function onItemEnter(item: ChecklistItem) {
+function onItemEnter(item: ChecklistItem, event: KeyboardEvent) {
+  if (event.isComposing || event.keyCode === 229) {
+    return;
+  }
+  event.preventDefault();
+  syncDraftFromDom();
   if (draft.preview) {
     return;
   }
@@ -276,10 +313,12 @@ function onQuantityInput(item: ChecklistItem, event: Event) {
 }
 
 function onQuantityBlur(item: ChecklistItem) {
+  syncDraftFromDom();
   item.quantity = sanitizeQuantity(item.quantity);
 }
 
 function setKind(next: MemoKind) {
+  syncDraftFromDom();
   if (next === draft.kind) {
     return;
   }
@@ -316,7 +355,7 @@ function setKind(next: MemoKind) {
               class="icon-btn"
               title="編集"
               :aria-pressed="!draft.preview"
-              @click="draft.preview = false"
+              @click="showEditor"
             >
               <svg aria-hidden="true" viewBox="0 0 24 24">
                 <path
@@ -330,7 +369,7 @@ function setKind(next: MemoKind) {
               class="icon-btn"
               title="表示"
               :aria-pressed="draft.preview"
-              @click="draft.preview = true"
+              @click="showPreview"
             >
               <svg aria-hidden="true" viewBox="0 0 24 24">
                 <path
@@ -395,7 +434,12 @@ function setKind(next: MemoKind) {
         <template v-else>
           <label v-if="!draft.preview" class="field">
             <span class="sr-only">見出し</span>
-            <input v-model="draft.title" class="heading-input" type="text" />
+            <input
+              v-model="draft.title"
+              class="heading-input"
+              type="text"
+              @blur="syncDraftFromDom"
+            />
           </label>
           <h1 v-else class="heading-view">{{ draft.title }}</h1>
         </template>
@@ -430,7 +474,8 @@ function setKind(next: MemoKind) {
                 :data-check-input="item.id"
                 type="text"
                 :readonly="draft.preview"
-                @keydown.enter.prevent="onItemEnter(item)"
+                @blur="syncDraftFromDom"
+                @keydown.enter="onItemEnter(item, $event)"
               />
               <div v-if="draft.kind === 'quantity'" class="qty">
                 <button
@@ -446,6 +491,7 @@ function setKind(next: MemoKind) {
                 <input
                   :value="item.quantity"
                   aria-label="数量"
+                  :data-check-qty="item.id"
                   inputmode="numeric"
                   type="text"
                   :readonly="draft.preview"
@@ -476,7 +522,6 @@ function setKind(next: MemoKind) {
             </div>
           </TransitionGroup>
           <button
-            v-if="!draft.preview"
             type="button"
             aria-label="項目を追加"
             class="icon-btn check-add"
@@ -529,7 +574,8 @@ function setKind(next: MemoKind) {
                       :data-check-input="item.id"
                       type="text"
                       :readonly="draft.preview"
-                      @keydown.enter.prevent="onItemEnter(item)"
+                      @blur="syncDraftFromDom"
+                      @keydown.enter="onItemEnter(item, $event)"
                     />
                     <div v-if="draft.kind === 'quantity'" class="qty">
                       <button
@@ -545,6 +591,7 @@ function setKind(next: MemoKind) {
                       <input
                         :value="item.quantity"
                         aria-label="数量"
+                        :data-check-qty="item.id"
                         inputmode="numeric"
                         type="text"
                         :readonly="draft.preview"

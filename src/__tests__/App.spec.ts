@@ -111,6 +111,267 @@ describe("App", () => {
     expect(wrapper.find(".dialog--memo .heading-view").text()).toBe("買い物");
   });
 
+  it("adds a checklist item from view mode and focuses it", async () => {
+    const listSnapshot = {
+      ...snapshot,
+      memos: [
+        {
+          id: "m3",
+          tabId: "t1",
+          title: "買い物",
+          body: "# 買い物",
+          color: "default",
+          kind: "checklist",
+          pinned: false,
+          archived: false,
+          trashed: false,
+          checklist: [{ id: "c1", text: "牛乳", done: false, quantity: 1 }],
+          sortOrder: 0,
+          createdAt: "",
+          updatedAt: "",
+        },
+      ],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify(listSnapshot), { status: 200 })),
+    );
+    const wrapper = mount(App, { attachTo: document.body });
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toContain("買い物");
+    });
+
+    await wrapper.find(".memo-card").trigger("click");
+    expect(wrapper.find(".dialog--memo .heading-view").text()).toBe("買い物");
+    const add = wrapper.find('.dialog--memo [aria-label="項目を追加"]');
+    expect(add.exists()).toBe(true);
+    await add.trigger("click");
+    await vi.waitFor(() => {
+      expect(wrapper.find(".dialog--memo input.heading-input").exists()).toBe(true);
+    });
+    const inputs = wrapper.findAll('.dialog--memo [aria-label="項目"]');
+    expect(inputs).toHaveLength(2);
+    expect(document.activeElement).toBe(inputs[1]?.element);
+    wrapper.unmount();
+  });
+
+  it("saves checklist text, title, and quantity on close without Enter", async () => {
+    const listSnapshot = {
+      tabs: snapshot.tabs,
+      memos: [
+        {
+          id: "m3",
+          tabId: "t1",
+          title: "買い物",
+          body: "# 買い物",
+          color: "default",
+          kind: "quantity",
+          pinned: false,
+          archived: false,
+          trashed: false,
+          checklist: [{ id: "c1", text: "牛乳", done: false, quantity: 1 }],
+          sortOrder: 0,
+          createdAt: "",
+          updatedAt: "",
+        },
+      ],
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/memos/m3" && init?.method === "PATCH") {
+        const body = JSON.parse(String(init.body)) as {
+          title: string;
+          checklist: { id: string; text: string; quantity: number }[];
+        };
+        return new Response(
+          JSON.stringify({
+            ...listSnapshot,
+            memos: [
+              {
+                ...listSnapshot.memos[0],
+                title: body.title,
+                checklist: body.checklist,
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify(listSnapshot), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const wrapper = mount(App, { attachTo: document.body });
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toContain("買い物");
+    });
+
+    await wrapper.find(".memo-card").trigger("click");
+    await wrapper.find('.dialog--memo [aria-label="項目を追加"]').trigger("click");
+    await vi.waitFor(() => {
+      expect(wrapper.findAll('.dialog--memo [aria-label="項目"]')).toHaveLength(2);
+    });
+
+    const title = wrapper.find(".dialog--memo input.heading-input").element as HTMLInputElement;
+    const itemInputs = wrapper.findAll('.dialog--memo input[aria-label="項目"]');
+    const quantityInputs = wrapper.findAll('.dialog--memo input[aria-label="数量"]');
+    expect(itemInputs[1]).toBeTruthy();
+    expect(quantityInputs[1]).toBeTruthy();
+    const item = itemInputs[1]!.element as HTMLInputElement;
+    const quantity = quantityInputs[1]!.element as HTMLInputElement;
+    title.value = "週末の買い物";
+    item.value = "卵";
+    quantity.value = "4";
+    item.dispatchEvent(new FocusEvent("blur"));
+    await wrapper.vm.$nextTick();
+    const blurred = wrapper.findAll('.dialog--memo input[aria-label="項目"]')[1];
+    expect(blurred).toBeTruthy();
+    expect((blurred!.element as HTMLInputElement).value).toBe("卵");
+
+    await wrapper.find('button[aria-label="表示"]').trigger("click");
+    expect(wrapper.find(".dialog--memo .heading-view").text()).toBe("週末の買い物");
+    expect(
+      wrapper.findAll('.dialog--memo input[aria-label="項目"]').map((input) => {
+        return (input.element as HTMLInputElement).value;
+      }),
+    ).toContain("卵");
+
+    await wrapper.find('button[aria-label="編集"]').trigger("click");
+    await wrapper.find('.dialog--memo [aria-label="閉じる"]').trigger("click");
+    await vi.waitFor(() => {
+      expect(fetchMock.mock.calls.some((call) => String(call[0]) === "/api/memos/m3")).toBe(true);
+    });
+    const patch = fetchMock.mock.calls.find((call) => String(call[0]) === "/api/memos/m3");
+    expect(JSON.parse(String(patch?.[1]?.body))).toMatchObject({
+      title: "週末の買い物",
+      kind: "quantity",
+      checklist: [
+        { id: "c1", text: "牛乳", quantity: 1 },
+        { text: "卵", quantity: 4 },
+      ],
+    });
+    wrapper.unmount();
+  });
+
+  it("discards an empty checklist item when the dialog closes", async () => {
+    const listSnapshot = {
+      tabs: snapshot.tabs,
+      memos: [
+        {
+          id: "m3",
+          tabId: "t1",
+          title: "買い物",
+          body: "# 買い物",
+          color: "default",
+          kind: "checklist",
+          pinned: false,
+          archived: false,
+          trashed: false,
+          checklist: [{ id: "c1", text: "牛乳", done: false, quantity: 1 }],
+          sortOrder: 0,
+          createdAt: "",
+          updatedAt: "",
+        },
+      ],
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === "/api/memos/m3" && init?.method === "PATCH") {
+        return new Response(JSON.stringify(listSnapshot), { status: 200 });
+      }
+      return new Response(JSON.stringify(listSnapshot), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const wrapper = mount(App);
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toContain("買い物");
+    });
+
+    await wrapper.find(".memo-card").trigger("click");
+    await wrapper.find('button[aria-label="編集"]').trigger("click");
+    await wrapper.find('.dialog--memo [aria-label="項目を追加"]').trigger("click");
+    await wrapper.find('.dialog--memo [aria-label="閉じる"]').trigger("click");
+    await vi.waitFor(() => {
+      expect(fetchMock.mock.calls.some((call) => String(call[0]) === "/api/memos/m3")).toBe(true);
+    });
+    const patch = fetchMock.mock.calls.find((call) => String(call[0]) === "/api/memos/m3");
+    expect(JSON.parse(String(patch?.[1]?.body)).checklist).toEqual([
+      { id: "c1", text: "牛乳", done: false, quantity: 1 },
+    ]);
+  });
+
+  it("saves composing checklist text on close and ignores Enter during IME", async () => {
+    const listSnapshot = {
+      tabs: snapshot.tabs,
+      memos: [
+        {
+          id: "m3",
+          tabId: "t1",
+          title: "買い物",
+          body: "# 買い物",
+          color: "default",
+          kind: "checklist",
+          pinned: false,
+          archived: false,
+          trashed: false,
+          checklist: [{ id: "c1", text: "牛乳", done: false, quantity: 1 }],
+          sortOrder: 0,
+          createdAt: "",
+          updatedAt: "",
+        },
+      ],
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === "/api/memos/m3" && init?.method === "PATCH") {
+        const body = JSON.parse(String(init.body)) as {
+          checklist: { text: string }[];
+        };
+        return new Response(
+          JSON.stringify({
+            ...listSnapshot,
+            memos: [{ ...listSnapshot.memos[0], checklist: body.checklist }],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify(listSnapshot), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const wrapper = mount(App, { attachTo: document.body });
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toContain("買い物");
+    });
+
+    await wrapper.find(".memo-card").trigger("click");
+    await wrapper.find('.dialog--memo [aria-label="項目を追加"]').trigger("click");
+    await vi.waitFor(() => {
+      expect(wrapper.findAll('.dialog--memo input[aria-label="項目"]')).toHaveLength(2);
+    });
+
+    const itemInput = wrapper.findAll('.dialog--memo input[aria-label="項目"]')[1];
+    expect(itemInput).toBeTruthy();
+    const item = itemInput!.element as HTMLInputElement;
+    item.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    item.value = "たまご";
+    item.dispatchEvent(
+      new InputEvent("input", { bubbles: true, data: "たまご", isComposing: true }),
+    );
+    item.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true, isComposing: true }),
+    );
+    await wrapper.vm.$nextTick();
+    expect(wrapper.findAll('.dialog--memo input[aria-label="項目"]')).toHaveLength(2);
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    await vi.waitFor(() => {
+      expect(fetchMock.mock.calls.some((call) => String(call[0]) === "/api/memos/m3")).toBe(true);
+    });
+    const patch = fetchMock.mock.calls.find((call) => String(call[0]) === "/api/memos/m3");
+    expect(JSON.parse(String(patch?.[1]?.body)).checklist).toMatchObject([
+      { id: "c1", text: "牛乳", done: false, quantity: 1 },
+      { text: "たまご", done: false, quantity: 1 },
+    ]);
+    wrapper.unmount();
+  });
+
   it("renames a sidebar tab inline and cancels with Escape", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
