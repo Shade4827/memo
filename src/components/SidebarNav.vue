@@ -4,10 +4,11 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { attrFromPoint, moveId, movedFar, pointFromEvent } from "../drag";
 import type { Tab, ViewId } from "../types";
 
-const { tabs, view, open, dropTabId, dropAll } = defineProps<{
+const { tabs, view, open, collapsed, dropTabId, dropAll } = defineProps<{
   tabs: Tab[];
   view: ViewId;
   open: boolean;
+  collapsed?: boolean;
   dropTabId?: string | null;
   dropAll?: boolean;
 }>();
@@ -257,6 +258,8 @@ onUnmounted(() => {
   <aside
     class="sidebar"
     :class="{ open }"
+    :aria-hidden="collapsed ? true : undefined"
+    :inert="collapsed ? true : undefined"
     role="presentation"
     @click.self="emit('close')"
     @keydown.esc="onSidebarEsc"

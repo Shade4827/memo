@@ -71,6 +71,19 @@ body.is-dragging {
   flex-direction: column;
 }
 
+.sidebar-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.sidebar-toggle svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+  display: block;
+}
+
 .sidebar__brand {
   display: none;
   justify-content: flex-end;
@@ -989,6 +1002,58 @@ h1 {
 .dialog-leave-to .dialog {
   opacity: 0;
   transform: translateY(12px);
+}
+
+@media (min-width: 861px) {
+  .app-shell {
+    transition: grid-template-columns 220ms ease;
+  }
+
+  .app-shell.sidebar-collapsed {
+    grid-template-columns: 0px 1fr;
+  }
+
+  .sidebar {
+    grid-column: 1;
+    overflow: hidden;
+    min-width: 0;
+    transition:
+      opacity var(--ease),
+      border-color var(--ease);
+  }
+
+  .main {
+    grid-column: 2;
+  }
+
+  .sidebar__panel {
+    width: var(--sidebar);
+  }
+
+  .app-shell.sidebar-collapsed .sidebar {
+    border-right-width: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .app-shell.sidebar-peek .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 15;
+    width: var(--sidebar);
+    border-right-width: 1px;
+    opacity: 1;
+    pointer-events: auto;
+    transition:
+      opacity var(--ease),
+      border-color var(--ease);
+  }
+
+  .sidebar-toggle {
+    display: inline-flex;
+  }
 }
 
 @media (max-width: 860px) {

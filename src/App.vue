@@ -10,6 +10,7 @@ import QuantityIcon from "./components/QuantityIcon.vue";
 import SettingsDialog from "./components/SettingsDialog.vue";
 import SidebarNav from "./components/SidebarNav.vue";
 import { attrFromPoint, moveId, movedFar, pointFromEvent } from "./drag";
+import { readSidebarCollapsed, writeSidebarCollapsed } from "./sidebar";
 import type { ChecklistItem, Memo, MemoKind, Snapshot, Tab, ViewId } from "./types";
 
 const snapshot = ref<Snapshot>({ tabs: [], memos: [] });
@@ -18,6 +19,11 @@ const query = ref("");
 const loading = ref(true);
 const error = ref("");
 const sidebarOpen = ref(false);
+const sidebarCollapsed = ref(readSidebarCollapsed());
+const sidebarPeek = ref(false);
+const mobileLayout = ref(
+  typeof window !== "undefined" && window.matchMedia("(max-width: 860px)").matches,
+);
 const settingsOpen = ref(false);
 const editing = ref<Memo | null>(null);
 const creatingMemo = ref(false);
@@ -116,6 +122,23 @@ const viewTitle = computed(() => {
 });
 
 const canCreate = computed(() => view.value.kind !== "archive" && view.value.kind !== "trash");
+
+const desktopSidebarCollapsed = computed(() => !mobileLayout.value && sidebarCollapsed.value);
+
+const sidebarHidden = computed(() => desktopSidebarCollapsed.value && !sidebarPeek.value);
+
+function isMobileLayout() {
+  return window.matchMedia("(max-width: 860px)").matches;
+}
+
+function syncLayout() {
+  mobileLayout.value = isMobileLayout();
+}
+
+function toggleSidebarCollapsed() {
+  sidebarCollapsed.value = !sidebarCollapsed.value;
+  writeSidebarCollapsed(sidebarCollapsed.value);
+}
 
 async function refresh() {
   loading.value = true;
@@ -340,8 +363,10 @@ function beginMemoDrag(id: string, section: "pinned" | "others") {
   dropTabId.value = null;
   dropAll.value = false;
   document.body.classList.add("is-dragging");
-  if (window.matchMedia("(max-width: 860px)").matches) {
+  if (isMobileLayout()) {
     sidebarOpen.value = true;
+  } else if (sidebarCollapsed.value) {
+    sidebarPeek.value = true;
   }
 }
 
@@ -432,9 +457,10 @@ async function onMemoPointerUp(event: PointerEvent) {
   window.setTimeout(() => {
     suppressOpen.value = false;
   }, 400);
-  if (window.matchMedia("(max-width: 860px)").matches) {
+  if (isMobileLayout()) {
     sidebarOpen.value = false;
   }
+  sidebarPeek.value = false;
   if (tabId) {
     const memo = snapshot.value.memos.find((item) => item.id === memoId);
     if (memo && memo.tabId !== tabId) {
@@ -462,7 +488,9 @@ function onTouchMove(event: TouchEvent) {
 }
 
 onMounted(() => {
+  syncLayout();
   void refresh();
+  window.addEventListener("resize", syncLayout);
   window.addEventListener("pointermove", onMemoPointerMove, { passive: false });
   window.addEventListener("pointerup", onMemoPointerUp);
   window.addEventListener("pointercancel", onMemoPointerUp);
@@ -470,6 +498,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  window.removeEventListener("resize", syncLayout);
   window.removeEventListener("pointermove", onMemoPointerMove);
   window.removeEventListener("pointerup", onMemoPointerUp);
   window.removeEventListener("pointercancel", onMemoPointerUp);
@@ -478,11 +507,18 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="app-shell">
+  <div
+    class="app-shell"
+    :class="{
+      'sidebar-collapsed': desktopSidebarCollapsed,
+      'sidebar-peek': desktopSidebarCollapsed && sidebarPeek,
+    }"
+  >
     <SidebarNav
       :tabs="snapshot.tabs"
       :view="view"
       :open="sidebarOpen"
+      :collapsed="sidebarHidden"
       :drop-tab-id="dropTabId"
       :drop-all="dropAll"
       @close="sidebarOpen = false"
@@ -501,6 +537,25 @@ onUnmounted(() => {
           @click="sidebarOpen = true"
         >
           ☰
+        </button>
+        <button
+          type="button"
+          class="icon-btn sidebar-toggle"
+          :aria-expanded="!sidebarHidden"
+          :aria-label="sidebarHidden ? 'サイドバーを開く' : 'サイドバーを閉じる'"
+          :title="sidebarHidden ? 'サイドバーを開く' : 'サイドバーを閉じる'"
+          @click="toggleSidebarCollapsed"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path
+              v-if="sidebarHidden"
+              d="M4 4h16v16H4V4zm2 2v12h4V6H6zm6.6 2.8L16.8 12l-4.2 3.2-1.2-1.6L13.6 12l-2.2-1.6 1.2-1.6z"
+            />
+            <path
+              v-else
+              d="M4 4h16v16H4V4zm2 2v12h4V6H6zm9.8 2.8 1.2 1.6L14.4 12l2.6 1.6-1.2 1.6L11.2 12l4.6-3.2z"
+            />
+          </svg>
         </button>
         <h1 v-if="viewTitle">{{ viewTitle }}</h1>
         <label class="search">

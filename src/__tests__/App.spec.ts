@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { mount } from "@vue/test-utils";
 
 import App from "../App.vue";
+import { SIDEBAR_COLLAPSED_KEY } from "../sidebar";
 
 const snapshot = {
   tabs: [{ id: "t1", name: "受信トレイ", sortOrder: 0, createdAt: "", updatedAt: "" }],
@@ -489,5 +490,66 @@ describe("App", () => {
         body: JSON.stringify({ name: "仕事" }),
       }),
     );
+  });
+
+  describe("desktop sidebar collapse", () => {
+    beforeEach(() => {
+      localStorage.removeItem(SIDEBAR_COLLAPSED_KEY);
+    });
+
+    afterEach(() => {
+      localStorage.removeItem(SIDEBAR_COLLAPSED_KEY);
+    });
+
+    it("starts open, collapses with the icon button, and restores the choice", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response(JSON.stringify(snapshot), { status: 200 })),
+      );
+      const wrapper = mount(App);
+      await vi.waitFor(() => {
+        expect(wrapper.text()).toContain("ようこそ");
+      });
+
+      expect(wrapper.find(".app-shell").classes()).not.toContain("sidebar-collapsed");
+      expect(wrapper.find('[aria-label="サイドバーを閉じる"]').exists()).toBe(true);
+      expect(wrapper.find('[aria-label="メニュー"]').exists()).toBe(true);
+      expect(wrapper.find('[aria-label="すべて"]').exists()).toBe(true);
+
+      await wrapper.find('[aria-label="サイドバーを閉じる"]').trigger("click");
+      expect(wrapper.find(".app-shell").classes()).toContain("sidebar-collapsed");
+      expect(wrapper.find(".app-shell").classes()).not.toContain("sidebar-peek");
+      expect(wrapper.find('[aria-label="サイドバーを開く"]').exists()).toBe(true);
+      expect(wrapper.find(".sidebar").attributes("aria-hidden")).toBe("true");
+      expect(localStorage.getItem(SIDEBAR_COLLAPSED_KEY)).toBe("1");
+      wrapper.unmount();
+
+      const restored = mount(App);
+      await vi.waitFor(() => {
+        expect(restored.text()).toContain("ようこそ");
+      });
+      expect(restored.find(".app-shell").classes()).toContain("sidebar-collapsed");
+      expect(restored.find('[aria-label="サイドバーを開く"]').exists()).toBe(true);
+
+      await restored.find('[aria-label="サイドバーを開く"]').trigger("click");
+      expect(restored.find(".app-shell").classes()).not.toContain("sidebar-collapsed");
+      expect(restored.find('[aria-label="サイドバーを閉じる"]').exists()).toBe(true);
+      expect(localStorage.getItem(SIDEBAR_COLLAPSED_KEY)).toBe("0");
+      expect(restored.find('[aria-label="「受信トレイ」の名前変更"]').exists()).toBe(true);
+      restored.unmount();
+    });
+
+    it("keeps the first visit open even when storage is empty", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response(JSON.stringify(snapshot), { status: 200 })),
+      );
+      const wrapper = mount(App);
+      await vi.waitFor(() => {
+        expect(wrapper.text()).toContain("受信トレイ");
+      });
+      expect(wrapper.find(".app-shell").classes()).not.toContain("sidebar-collapsed");
+      expect(wrapper.find(".sidebar").attributes("aria-hidden")).toBeUndefined();
+    });
   });
 });
