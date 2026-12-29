@@ -16,11 +16,22 @@ marked.use({
 
 export function renderMarkdown(source: string): string {
   const raw = marked.parse(source || "", { async: false });
-  return DOMPurify.sanitize(raw, {
+  const clean = DOMPurify.sanitize(raw, {
     USE_PROFILES: { html: true },
     ADD_TAGS: ["input"],
-    ADD_ATTR: ["checked", "disabled", "type"],
+    ADD_ATTR: ["checked", "disabled", "type", "target", "rel"],
   });
+  return openLinksInNewTab(clean);
+}
+
+function openLinksInNewTab(html: string): string {
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  for (const anchor of template.content.querySelectorAll("a")) {
+    anchor.setAttribute("target", "_blank");
+    anchor.setAttribute("rel", "noopener noreferrer");
+  }
+  return template.innerHTML;
 }
 
 export function excerptFromMarkdown(source: string, limit = 140): string {

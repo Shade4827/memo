@@ -12,6 +12,7 @@ import {
 } from "../checklist";
 import { attrFromPoint, movedFar, pointFromEvent } from "../drag";
 import { headingFromBody, prependHeading, stripLeadingH1 } from "../heading";
+import { applyMarkdownEnter, applyMarkdownLink, type TextEdit } from "../markdown-edit";
 import type { ChecklistItem, Memo, MemoKind } from "../types";
 import CheckBox from "./CheckBox.vue";
 import MarkdownView from "./MarkdownView.vue";
@@ -56,12 +57,9 @@ watch(
     if (draft.kind !== "note" && draft.checklist.length === 0) {
       draft.checklist = [emptyChecklistItem(crypto.randomUUID())];
     }
-    draft.preview = Boolean(
-      memo.title ||
-      stripLeadingH1(memo.body).trim() ||
-      headingFromBody(memo.body) ||
-      memo.checklist.some((item) => item.text.trim() !== ""),
-    );
+    draft.preview =
+      draft.kind === "note" &&
+      Boolean(memo.title || stripLeadingH1(memo.body).trim() || headingFromBody(memo.body));
     doneOpen.value = false;
   },
   { immediate: true },
@@ -113,6 +111,69 @@ function showEditor() {
   draft.preview = false;
 }
 
+function applyBodyEdit(edit: TextEdit) {
+  draft.body = edit.value;
+  const input = bodyInput.value;
+  if (input) {
+    input.value = edit.value;
+    input.setSelectionRange(edit.start, edit.end);
+  }
+  void nextTick(() => {
+    const next = bodyInput.value;
+    if (!next) {
+      return;
+    }
+    next.value = edit.value;
+    next.setSelectionRange(edit.start, edit.end);
+  });
+}
+
+function onBodyKeydown(event: KeyboardEvent) {
+  if (event.isComposing || event.keyCode === 229) {
+    return;
+  }
+  const input = bodyInput.value;
+  if (!input) {
+    return;
+  }
+  if (
+    event.key === "Enter" &&
+    !event.shiftKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey
+  ) {
+    const edit = applyMarkdownEnter(input.value, input.selectionStart, input.selectionEnd);
+    if (!edit) {
+      return;
+    }
+    event.preventDefault();
+    applyBodyEdit(edit);
+    return;
+  }
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+    event.preventDefault();
+    const start = input.selectionStart;
+    const end = input.selectionEnd;
+    const value = input.value;
+    const edit = applyMarkdownLink(value, start, end);
+    applyBodyEdit(edit);
+    void Promise.resolve(navigator.clipboard?.readText() ?? "")
+      .catch(() => "")
+      .then((clipboardUrl) => {
+        const current = bodyInput.value;
+        if (!current || current.value !== edit.value) {
+          return;
+        }
+        const filled = applyMarkdownLink(value, start, end, clipboardUrl);
+        if (filled.value !== edit.value) {
+          applyBodyEdit(filled);
+        }
+        bodyInput.value?.focus();
+      });
+  }
+}
+
 function onKeydown(event: KeyboardEvent) {
   if (event.key === "Escape" && !dragId.value) {
     close();
@@ -133,7 +194,7 @@ function beginDrag(id: string) {
 }
 
 function onHandlePointerDown(event: PointerEvent, id: string) {
-  if (event.button !== 0 || draft.preview) {
+  if (event.button !== 0) {
     return;
   }
   event.preventDefault();
@@ -228,17 +289,10 @@ onMounted(() => {
   window.visualViewport?.addEventListener("resize", syncViewport);
   window.visualViewport?.addEventListener("scroll", syncViewport);
   syncViewport();
-  if (!draft.preview) {
-    if (draft.kind === "note") {
-      void nextTick(() => {
-        bodyInput.value?.focus();
-      });
-    } else {
-      const first = groups.value.open[0];
-      if (first) {
-        void focusItem(first.id);
-      }
-    }
+  if (draft.kind === "note" && !draft.preview) {
+    void nextTick(() => {
+      bodyInput.value?.focus();
+    });
   }
 });
 
@@ -261,7 +315,6 @@ async function focusItem(id: string) {
 
 function addCheckItem(afterId?: string) {
   syncDraftFromDom();
-  draft.preview = false;
   const item = emptyChecklistItem(crypto.randomUUID());
   if (afterId) {
     const index = draft.checklist.findIndex((entry) => entry.id === afterId);
@@ -287,9 +340,6 @@ function onItemEnter(item: ChecklistItem, event: KeyboardEvent) {
   }
   event.preventDefault();
   syncDraftFromDom();
-  if (draft.preview) {
-    return;
-  }
   if (item.text.trim() === "") {
     return;
   }
@@ -339,7 +389,9 @@ function setKind(next: MemoKind) {
     draft.checklist = [emptyChecklistItem(crypto.randomUUID())];
   }
   draft.kind = next;
-  draft.preview = false;
+  draft.preview =
+    next === "note" &&
+    Boolean(draft.title || stripLeadingH1(draft.body).trim() || headingFromBody(draft.body));
 }
 </script>
 
@@ -348,7 +400,7 @@ function setKind(next: MemoKind) {
     <section aria-label="編集" aria-modal="true" class="dialog dialog--memo" role="dialog">
       <header class="dialog__head">
         <div class="dialog__head-actions">
-          <div aria-label="表示切替" class="segmented" role="group">
+          <div v-if="draft.kind === 'note'" aria-label="表示切替" class="segmented" role="group">
             <button
               type="button"
               aria-label="編集"
@@ -427,12 +479,17 @@ function setKind(next: MemoKind) {
         <template v-if="draft.kind === 'note'">
           <label v-if="!draft.preview" class="field dialog__editor">
             <span class="sr-only">本文</span>
-            <textarea ref="bodyInput" v-model="draft.body" class="dialog__body"></textarea>
+            <textarea
+              ref="bodyInput"
+              v-model="draft.body"
+              class="dialog__body"
+              @keydown="onBodyKeydown"
+            ></textarea>
           </label>
           <MarkdownView v-else class="dialog__preview" :source="draft.body" />
         </template>
         <template v-else>
-          <label v-if="!draft.preview" class="field">
+          <label class="field">
             <span class="sr-only">見出し</span>
             <input
               v-model="draft.title"
@@ -441,7 +498,6 @@ function setKind(next: MemoKind) {
               @blur="syncDraftFromDom"
             />
           </label>
-          <h1 v-else class="heading-view">{{ draft.title }}</h1>
         </template>
         <div v-if="draft.kind !== 'note'" class="dialog__checks">
           <TransitionGroup class="check-list" name="check" tag="div">
@@ -452,12 +508,10 @@ function setKind(next: MemoKind) {
               :class="{
                 dragging: dragId === item.id,
                 'check-row--qty': draft.kind === 'quantity',
-                'check-row--preview': draft.preview,
               }"
               :data-check-id="item.id"
             >
               <button
-                v-if="!draft.preview"
                 type="button"
                 aria-label="並べ替え"
                 class="icon-btn check-handle"
@@ -473,7 +527,6 @@ function setKind(next: MemoKind) {
                 aria-label="項目"
                 :data-check-input="item.id"
                 type="text"
-                :readonly="draft.preview"
                 @blur="syncDraftFromDom"
                 @keydown.enter="onItemEnter(item, $event)"
               />
@@ -483,7 +536,7 @@ function setKind(next: MemoKind) {
                   aria-label="減らす"
                   class="icon-btn"
                   title="減らす"
-                  :disabled="draft.preview || item.quantity <= 1"
+                  :disabled="item.quantity <= 1"
                   @click="bumpQuantity(item, -1)"
                 >
                   −
@@ -494,7 +547,6 @@ function setKind(next: MemoKind) {
                   :data-check-qty="item.id"
                   inputmode="numeric"
                   type="text"
-                  :readonly="draft.preview"
                   @input="onQuantityInput(item, $event)"
                   @blur="onQuantityBlur(item)"
                 />
@@ -503,14 +555,12 @@ function setKind(next: MemoKind) {
                   aria-label="増やす"
                   class="icon-btn"
                   title="増やす"
-                  :disabled="draft.preview"
                   @click="bumpQuantity(item, 1)"
                 >
                   ＋
                 </button>
               </div>
               <button
-                v-if="!draft.preview"
                 type="button"
                 aria-label="項目を削除"
                 class="icon-btn"
@@ -552,12 +602,10 @@ function setKind(next: MemoKind) {
                     :class="{
                       dragging: dragId === item.id,
                       'check-row--qty': draft.kind === 'quantity',
-                      'check-row--preview': draft.preview,
                     }"
                     :data-check-id="item.id"
                   >
                     <button
-                      v-if="!draft.preview"
                       type="button"
                       aria-label="並べ替え"
                       class="icon-btn check-handle"
@@ -573,7 +621,6 @@ function setKind(next: MemoKind) {
                       aria-label="項目"
                       :data-check-input="item.id"
                       type="text"
-                      :readonly="draft.preview"
                       @blur="syncDraftFromDom"
                       @keydown.enter="onItemEnter(item, $event)"
                     />
@@ -583,7 +630,7 @@ function setKind(next: MemoKind) {
                         aria-label="減らす"
                         class="icon-btn"
                         title="減らす"
-                        :disabled="draft.preview || item.quantity <= 1"
+                        :disabled="item.quantity <= 1"
                         @click="bumpQuantity(item, -1)"
                       >
                         −
@@ -594,7 +641,6 @@ function setKind(next: MemoKind) {
                         :data-check-qty="item.id"
                         inputmode="numeric"
                         type="text"
-                        :readonly="draft.preview"
                         @input="onQuantityInput(item, $event)"
                         @blur="onQuantityBlur(item)"
                       />
@@ -603,14 +649,12 @@ function setKind(next: MemoKind) {
                         aria-label="増やす"
                         class="icon-btn"
                         title="増やす"
-                        :disabled="draft.preview"
                         @click="bumpQuantity(item, 1)"
                       >
                         ＋
                       </button>
                     </div>
                     <button
-                      v-if="!draft.preview"
                       type="button"
                       aria-label="項目を削除"
                       class="icon-btn"

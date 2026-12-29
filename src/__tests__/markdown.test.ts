@@ -15,6 +15,13 @@ describe("renderMarkdown", () => {
     expect(html).toContain("hljs");
     expect(html).toContain("const");
   });
+
+  it("opens rendered links in a new tab", () => {
+    const html = renderMarkdown("[メモ](https://example.com)");
+    expect(html).toContain('href="https://example.com"');
+    expect(html).toContain('target="_blank"');
+    expect(html).toContain('rel="noopener noreferrer"');
+  });
 });
 
 describe("excerptFromMarkdown", () => {
