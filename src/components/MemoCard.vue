@@ -84,6 +84,13 @@ function onKey(event: KeyboardEvent) {
   }
 }
 
+function onCardClick(event: MouseEvent) {
+  if (event.target instanceof Element && event.target.closest("a")) {
+    return;
+  }
+  emit("open");
+}
+
 watch(
   () => [memo.id, memo.body, memo.kind, memo.checklist, filledItems.value.length] as const,
   () => {
@@ -116,7 +123,7 @@ onUnmounted(() => {
     :data-memo-id="memo.id"
     role="button"
     tabindex="0"
-    @click="emit('open')"
+    @click="onCardClick"
     @keydown="onKey"
     @pointerdown="emit('dragstart', $event)"
     @contextmenu.prevent
@@ -151,8 +158,8 @@ onUnmounted(() => {
         <li v-if="hiddenCount" class="checklist__more">+{{ hiddenCount }}</li>
       </ul>
     </div>
-    <footer class="memo-card__foot" @click.stop @pointerdown.stop>
-      <div class="memo-card__actions">
+    <footer class="memo-card__foot">
+      <div class="memo-card__actions" @click.stop @pointerdown.stop>
         <button
           type="button"
           aria-label="複製"

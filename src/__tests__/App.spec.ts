@@ -372,6 +372,66 @@ describe("App", () => {
     wrapper.unmount();
   });
 
+  it("opens a memo from the empty bottom-left of a card", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify(snapshot), { status: 200 })),
+    );
+    const wrapper = mount(App);
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toContain("ようこそ");
+    });
+
+    await wrapper.find(".memo-card__foot").trigger("click");
+    expect(wrapper.find(".dialog--memo").exists()).toBe(true);
+    await wrapper.find('.dialog--memo [aria-label="閉じる"]').trigger("click");
+    expect(wrapper.find(".dialog--memo").exists()).toBe(false);
+
+    await wrapper.find('.memo-card [aria-label="複製"]').trigger("click");
+    expect(wrapper.find(".dialog--memo").exists()).toBe(false);
+  });
+
+  it("continues markdown lists and inserts links from the editor", async () => {
+    const noteSnapshot = {
+      ...snapshot,
+      memos: [
+        {
+          ...snapshot.memos[0],
+          title: "買い物",
+          body: "# 買い物\n\n- 牛乳",
+        },
+      ],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify(noteSnapshot), { status: 200 })),
+    );
+    const wrapper = mount(App, { attachTo: document.body });
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toContain("買い物");
+    });
+
+    await wrapper.find(".memo-card").trigger("click");
+    await wrapper.find('button[aria-label="編集"]').trigger("click");
+    const area = wrapper.find("textarea.dialog__body");
+    const input = area.element as HTMLTextAreaElement;
+    input.value = "- 牛乳";
+    await area.setValue("- 牛乳");
+    input.setSelectionRange(4, 4);
+    await area.trigger("keydown", { key: "Enter" });
+    await wrapper.vm.$nextTick();
+    expect(input.value).toBe("- 牛乳\n- ");
+
+    input.value = "ここ";
+    await area.setValue("ここ");
+    input.setSelectionRange(0, 2);
+    await area.trigger("keydown", { key: "k", ctrlKey: true });
+    await vi.waitFor(() => {
+      expect(input.value).toBe("[ここ]()");
+    });
+    wrapper.unmount();
+  });
+
   it("renames a sidebar tab inline and cancels with Escape", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);

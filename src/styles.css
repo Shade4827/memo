@@ -922,6 +922,11 @@ h1 {
   margin-bottom: 0;
 }
 
+.markdown-body a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .markdown-body pre {
   overflow: auto;
   background: #0d0d0d;

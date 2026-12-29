@@ -12,6 +12,7 @@ import {
 } from "../checklist";
 import { attrFromPoint, movedFar, pointFromEvent } from "../drag";
 import { headingFromBody, prependHeading, stripLeadingH1 } from "../heading";
+import { applyMarkdownEnter, applyMarkdownLink, type TextEdit } from "../markdown-edit";
 import type { ChecklistItem, Memo, MemoKind } from "../types";
 import CheckBox from "./CheckBox.vue";
 import MarkdownView from "./MarkdownView.vue";
@@ -111,6 +112,69 @@ function showPreview() {
 
 function showEditor() {
   draft.preview = false;
+}
+
+function applyBodyEdit(edit: TextEdit) {
+  draft.body = edit.value;
+  const input = bodyInput.value;
+  if (input) {
+    input.value = edit.value;
+    input.setSelectionRange(edit.start, edit.end);
+  }
+  void nextTick(() => {
+    const next = bodyInput.value;
+    if (!next) {
+      return;
+    }
+    next.value = edit.value;
+    next.setSelectionRange(edit.start, edit.end);
+  });
+}
+
+function onBodyKeydown(event: KeyboardEvent) {
+  if (event.isComposing || event.keyCode === 229) {
+    return;
+  }
+  const input = bodyInput.value;
+  if (!input) {
+    return;
+  }
+  if (
+    event.key === "Enter" &&
+    !event.shiftKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey
+  ) {
+    const edit = applyMarkdownEnter(input.value, input.selectionStart, input.selectionEnd);
+    if (!edit) {
+      return;
+    }
+    event.preventDefault();
+    applyBodyEdit(edit);
+    return;
+  }
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+    event.preventDefault();
+    const start = input.selectionStart;
+    const end = input.selectionEnd;
+    const value = input.value;
+    const edit = applyMarkdownLink(value, start, end);
+    applyBodyEdit(edit);
+    void Promise.resolve(navigator.clipboard?.readText() ?? "")
+      .catch(() => "")
+      .then((clipboardUrl) => {
+        const current = bodyInput.value;
+        if (!current || current.value !== edit.value) {
+          return;
+        }
+        const filled = applyMarkdownLink(value, start, end, clipboardUrl);
+        if (filled.value !== edit.value) {
+          applyBodyEdit(filled);
+        }
+        bodyInput.value?.focus();
+      });
+  }
 }
 
 function onKeydown(event: KeyboardEvent) {
@@ -427,7 +491,12 @@ function setKind(next: MemoKind) {
         <template v-if="draft.kind === 'note'">
           <label v-if="!draft.preview" class="field dialog__editor">
             <span class="sr-only">本文</span>
-            <textarea ref="bodyInput" v-model="draft.body" class="dialog__body"></textarea>
+            <textarea
+              ref="bodyInput"
+              v-model="draft.body"
+              class="dialog__body"
+              @keydown="onBodyKeydown"
+            ></textarea>
           </label>
           <MarkdownView v-else class="dialog__preview" :source="draft.body" />
         </template>
