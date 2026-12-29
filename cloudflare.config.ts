@@ -11,6 +11,8 @@ const TEAM_DOMAIN = "https://square-dew-6914.cloudflareaccess.com";
 const POLICY_AUD = "9b9279b88f4ac68765895fd44003d432c0df91d56f2f5843aa6b7cb2eaad4f16";
 const ALLOWED_EMAIL = "shade4827@gmail.com";
 
+// Preview ビルド (`cf previews deploy`) でも同じ D1_ID を使う。
+// 本番データを隔離するには isPreview で別の D1 を返す。
 export default defineConfig(({ mode }) => ({
   worker: {
     name: "memo",

@@ -38,3 +38,14 @@ vp test run
 vp run check
 vp build
 ```
+
+## Cloudflare へのデプロイ
+
+ローカルからは `vp run deploy` を使います。Workers Builds の自動デプロイでは、依存関係のインストール後に次を実行します。
+
+- 本番の Deploy command: `npx cf deploy`
+- Preview command: `npx cf previews deploy`
+
+`packageManager` と `devEngines.packageManager` で pnpm `10.33.4` を固定しています。`devEngines.packageManager.onFail` は `ignore` です。Cloudflare の `npx` は npm 経由で起動するため、`onFail` が `download` だと `EBADDEVENGINES` で止まります。
+
+Preview は `cloudflare.config.ts` の同じ D1 (`DB`) を使います。本番データを分けたい場合は、Preview 用の D1 を作り、`isPreview` で別 ID を返すようにしてください。Access の JWT 検証は Preview でも有効です。Preview URL を使うには、対象ホストを同じ Access アプリケーション（同じ AUD）で保護してください。
