@@ -21,6 +21,8 @@ Vize は alpha です。Cloudflare Vite plugin 2.x は `wrangler.jsonc` を読�
 
 ## ローカル起動
 
+Node.js 26.15.1 と pnpm 12.31.0 を使います。バージョンは `.node-version` / `.nvmrc` と `package.json` の `packageManager` に固定しています。
+
 ```bash
 curl -fsSL https://vite.plus | bash
 vp install
