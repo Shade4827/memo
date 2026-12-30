@@ -438,7 +438,7 @@ h1 {
   min-height: 120px;
   max-height: var(--card-max-height);
   overflow: hidden;
-  touch-action: none;
+  touch-action: pan-y;
   -webkit-touch-callout: none;
   user-select: none;
   transition:
